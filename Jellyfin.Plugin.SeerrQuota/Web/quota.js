@@ -351,7 +351,11 @@
     // A request was just made or changed from this page (through Jellyfin Enhanced): show the new numbers.
     try {
         new PerformanceObserver(function (list) {
-            if (list.getEntries().some(function (e) { return /\/(jellyseerr\/request(\/|$)|arr\/requests\/\d+)/i.test(e.name); })) { setTimeout(load, 1000); }
+            if (list.getEntries().some(function (e) { return /\/(jellyseerr\/request(\/|$)|arr\/requests\/\d+)/i.test(e.name); })) {
+                // Twice, because the server reuses an answer for a few seconds.
+                setTimeout(load, 1000);
+                setTimeout(load, 4500);
+            }
         }).observe({ type: 'resource' });
     } catch (e) { /* the numbers still refresh every minute */ }
 })();

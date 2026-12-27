@@ -11,7 +11,9 @@ namespace Jellyfin.Plugin.SeerrQuota.Services;
 public class SeerrClient
 {
     private readonly IHttpClientFactory _httpFactory;
-    private readonly ConcurrentDictionary<string, (int Id, DateTimeOffset Until)> _userIds = new();
+    private readonly ConcurrentDictionary<string, (int? Id, DateTimeOffset Until)> _userIds = new();
+    private readonly ConcurrentDictionary<Guid, (Task<QuotaInfo?> Answer, DateTimeOffset Until)> _recent = new();
+    private readonly object _recentLock = new();
 
     public SeerrClient(IHttpClientFactory httpFactory)
     {
@@ -32,28 +34,58 @@ public class SeerrClient
     }
 
     /// <summary>
+    /// A user's request limits. One lookup per person at a time, and its answer (or failure) is reused for a few seconds, so
+    /// asking over and over can't flood Seerr or the log.
+    /// </summary>
+    public Task<QuotaInfo?> GetQuotaAsync(PluginConfiguration config, Guid jellyfinUserId, CancellationToken ct)
+    {
+        Task<QuotaInfo?> answer;
+        lock (_recentLock)
+        {
+            if (_recent.TryGetValue(jellyfinUserId, out var recent) && (!recent.Answer.IsCompleted || recent.Until > DateTimeOffset.UtcNow))
+            {
+                answer = recent.Answer;
+            }
+            else
+            {
+                answer = LookUpAsync(config, jellyfinUserId);
+                _recent[jellyfinUserId] = (answer, DateTimeOffset.UtcNow.AddSeconds(3));
+            }
+        }
+
+        return answer.WaitAsync(ct);
+    }
+
+    private async Task<QuotaInfo?> LookUpAsync(PluginConfiguration config, Guid jellyfinUserId)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return await ReadQuotaAsync(config, jellyfinUserId, limit.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// A user's request limits from Seerr. Each kind is null when there is no limit. Seerr counts movie requests, and for TV
     /// every requested season, over a rolling number of days, so there is no single reset date: Returns lists when the number left goes up.
     /// Returns null when the person has no Seerr account.
     /// </summary>
-    public async Task<QuotaInfo?> GetQuotaAsync(PluginConfiguration config, Guid jellyfinUserId, CancellationToken ct)
+    private async Task<QuotaInfo?> ReadQuotaAsync(PluginConfiguration config, Guid jellyfinUserId, CancellationToken ct)
     {
         using var client = Create(config);
         var cacheKey = $"{client.BaseAddress}|{jellyfinUserId:N}";
         if (!_userIds.TryGetValue(cacheKey, out var known) || known.Until < DateTimeOffset.UtcNow)
         {
             var id = await FindUserAsync(client, jellyfinUserId.ToString("N"), ct).ConfigureAwait(false);
-            if (id is null)
-            {
-                return null;
-            }
-
-            known = (id.Value, DateTimeOffset.UtcNow.AddMinutes(10));
+            // Someone without a Seerr account is looked for again sooner, in case they get one.
+            known = (id, DateTimeOffset.UtcNow.AddMinutes(id is null ? 1 : 10));
             _userIds[cacheKey] = known;
         }
 
+        if (known.Id is not { } seerrId)
+        {
+            return null;
+        }
+
         JsonObject? quota;
-        using (var resp = await client.GetAsync($"api/v1/user/{known.Id}/quota", ct).ConfigureAwait(false))
+        using (var resp = await client.GetAsync($"api/v1/user/{seerrId}/quota", ct).ConfigureAwait(false))
         {
             if (!resp.IsSuccessStatusCode)
             {
@@ -74,7 +106,7 @@ public class SeerrClient
 
         try
         {
-            var requests = await CountedRequestsAsync(client, known.Id, DateTimeOffset.UtcNow.AddDays(-days), ct).ConfigureAwait(false);
+            var requests = await CountedRequestsAsync(client, seerrId, DateTimeOffset.UtcNow.AddDays(-days), ct).ConfigureAwait(false);
             movie = movie is null ? null : movie with { Returns = Returns(movie, requests.Where(r => r.Type == "movie")) };
             tv = tv is null ? null : tv with { Returns = Returns(tv, requests.Where(r => r.Type == "tv")) };
         }
@@ -96,7 +128,7 @@ public class SeerrClient
 
         var used = Number(q!["used"]);
         // Days is 0 when the limit is for good rather than per number of days.
-        return new QuotaKind(limit, used, Math.Max(0, limit - used), Math.Max(0, Number(q["days"])), []);
+        return new QuotaKind(limit, used, Math.Max(0, limit - used), Math.Clamp(Number(q["days"]), 0, 36500), []);
     }
 
     private static int Number(JsonNode? node) => node is JsonValue v && v.TryGetValue<int>(out var n) ? n : 0;
@@ -212,10 +244,18 @@ public class SeerrClient
             throw new InvalidOperationException("The Seerr address must start with http:// or https://.");
         }
 
+        // Checked here so that an error about the header can't put the key in the log.
+        var key = config.SeerrApiKey.Trim();
+        if (key.Any(c => c is <= ' ' or > '~'))
+        {
+            throw new InvalidOperationException("The Seerr API key has a space or a character that can't be part of a key.");
+        }
+
         var client = _httpFactory.CreateClient(SameHostRedirects.ClientName);
         client.BaseAddress = baseUri;
         client.Timeout = TimeSpan.FromSeconds(30);
-        client.DefaultRequestHeaders.Add("X-Api-Key", config.SeerrApiKey.Trim());
+        client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
+        client.DefaultRequestHeaders.Add("X-Api-Key", key);
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         return client;
     }

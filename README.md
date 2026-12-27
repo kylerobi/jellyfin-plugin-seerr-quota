@@ -87,7 +87,9 @@ Only Seerr is required. Everything else is optional.
 - When the details come from another plugin, only the server reads them: the settings page just stores which plugin to use, and the list of plugins (names and addresses, never keys) is for administrators only.
 - Seerr's API key stays on the Jellyfin server (the settings file is readable only by the account Jellyfin runs as) and is never sent to the people using Jellyfin. If you type the key in yourself, an administrator's settings page can show it.
 - The numbers come from `SeerrQuota/Quota`, which answers only for the signed-in person and takes no user id. Nobody can ask for another person's numbers. Signed-out visitors get a 401.
-- If Seerr's address redirects to another host, the key isn't sent on.
+- If Seerr's address redirects to another host or port, the key isn't sent on.
+- Each person's answer is reused for a few seconds, so repeated requests can't flood Seerr or the log. The key and Seerr's error texts are never written to the log.
+- Seerr has only one kind of API key, and it gives full control of Seerr. Use an `https://` address if Jellyfin reaches Seerr over a network you don't trust.
 - The plugin only reads from Seerr (quota, requests and the user list); it never changes anything there.
 
 ## Compatibility
