@@ -1,6 +1,6 @@
 # Working on this repository
 
-Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their Seerr request limits (how many movie and show requests are left, when the next one comes back) on their Jellyfin profile page. Targets **Jellyfin 12 / .NET 10 only**. See README.md.
+Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their Seerr request limits (how many movie and TV season requests are left, and when more come back) on their profile page, on Search, and in Jellyfin Enhanced and KefinTweaks. Targets **Jellyfin 12 / .NET 10 only**. See README.md.
 
 ## How it works
 

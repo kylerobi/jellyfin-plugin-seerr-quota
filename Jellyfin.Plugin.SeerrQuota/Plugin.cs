@@ -8,7 +8,7 @@ using MediaBrowser.Model.Serialization;
 namespace Jellyfin.Plugin.SeerrQuota;
 
 /// <summary>
-/// Shows each person how many Seerr requests they have left, and when the next one comes back, on their Jellyfin profile page.
+/// Shows each person how many Seerr requests they have left and when they get more, inside Jellyfin.
 /// </summary>
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
@@ -32,7 +32,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public override string Name => "Seerr Quota";
 
-    public override string Description => "Shows each person how many Seerr requests they have left, and when the next one comes back, on their profile page.";
+    public override string Description => "Shows each person how many Seerr requests they have left and when they get more: on their profile page and Search, and in Jellyfin Enhanced and KefinTweaks.";
 
     public override Guid Id => Guid.Parse(PluginGuid);
 
