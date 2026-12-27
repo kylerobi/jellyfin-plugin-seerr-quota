@@ -5,9 +5,10 @@ Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their
 ## How it works
 
 - `WebHooks` (an `IStartupFilter`) adds `quota.js` to `/web/` and `/web/index.html`; any failure must serve the page unchanged.
-- `GET SeerrQuota/Quota` (`[Authorize]`) answers only for the signed-in user (id from the `Jellyfin-UserId` claim, never a parameter). `SeerrClient` finds their Seerr user by `jellyfinUserId`, reads `api/v1/user/{id}/quota`, and works out when the next request comes back from `api/v1/user/{id}/requests` (oldest counted request + the quota's days; declined requests, status 3, don't count).
+- `GET SeerrQuota/Quota` (`[Authorize]`) answers only for the signed-in user (id from the `Jellyfin-UserId` claim, never a parameter). `SeerrClient` finds their Seerr user by `jellyfinUserId`, reads `api/v1/user/{id}/quota`, and works out every time requests come back (`Returns`) from `api/v1/user/{id}/requests` (request date + the quota's days). As in Seerr: TV counts **seasons**, declined (status 3) and `ignoreQuota` requests don't count, days 0 is a limit that never resets, and someone over the limit gets nothing back until enough have left.
+- `SeerrSource` can take the address and key from another plugin's settings by reflection (Account Requests, Password Reset, Email Hub, Jellyfin Enhanced); their setting names must match.
 - The Seerr key stays on the server; the settings file is mode 600. `SameHostRedirects` stops the key following a redirect to another host.
-- `quota.js` adds one card (own class names) above the password form on the user's own `#/userprofile` page; it never edits Jellyfin's own elements.
+- `quota.js` adds one card (own class names) above the password form on the user's own `#/userprofile` page; it never edits Jellyfin's own elements. `PLACES` lists where the one-line version goes (Search, Jellyfin Enhanced's Recommendations and Requests, KefinTweaks' Discover) and `renderCalendars` marks days on Jellyfin Enhanced's Calendar, reading the shown range from `JellyfinEnhanced.internals.calendarPage`. Both draw straight from a MutationObserver, so they must change nothing when nothing differs, or the page loops.
 
 ## Test builds before pull requests
 
@@ -15,7 +16,7 @@ Kyle tests every change from the **KyleRobi Beta** catalog, not zip files: push 
 
 ## Testing
 
-Jellyfin 12.4 can run in the cloud from the `jellyfin/jellyfin` image layers (auth.docker.io and registry-1.docker.io are reachable; no Docker daemon): extract the app and web layers and run `dotnet jellyfin.dll --datadir ... --webdir ... --ffmpeg <script that prints "ffmpeg version 7.1.1-Jellyfin">`. Use a small fake Seerr (python http.server) for: a user with a limit, no limit, at the limit, no Seerr account, Seerr down. Jellyfin 12 API calls need `Authorization: MediaBrowser ... Token="..."`.
+Jellyfin 12.4 can run in the cloud from the `jellyfin/jellyfin` image layers (auth.docker.io and registry-1.docker.io are reachable; no Docker daemon): extract the app and web layers and run `dotnet jellyfin.dll --datadir ... --webdir ... --ffmpeg <script that prints "ffmpeg version 7.1.1-Jellyfin">`. Use a small fake Seerr (python http.server) for: a user with a limit, no limit, at the limit, no Seerr account, Seerr down. A real Seerr (its image layers run the same way) catches what a fake doesn't: request order, seasons, over-limit. Test every place with the real Jellyfin Enhanced and KefinTweaks, stubbing their TMDB-backed answers with made-up titles. Jellyfin 12 API calls need `Authorization: MediaBrowser ... Token="..."`.
 
 ## Releases
 

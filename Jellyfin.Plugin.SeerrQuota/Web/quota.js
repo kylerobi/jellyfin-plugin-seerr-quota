@@ -2,18 +2,27 @@
 
 /*
  * Seerr Quota: shows a signed-in person their own Seerr request limits on their Jellyfin profile page
- * (how many movie and show requests they have left, and when the next one comes back).
+ * (how many movies and TV seasons they can still request, and when that next goes up), and a one-line version on the
+ * Search page, Jellyfin Enhanced's Seerr Recommendations and Requests, and KefinTweaks' Discover.
+ * On Jellyfin Enhanced's Calendar it marks the days requests come back.
  * The server answers only for the person who is signed in. Nothing is written to Jellyfin's own elements;
- * one card with its own class names is added, and removed again when it no longer applies.
+ * only elements with this script's own class names are added, and removed again when they no longer apply.
  */
 (function () {
     var CARD = 'arQuotaCard';
+    var BAR = 'arQuotaBar';
+    var DAY = 'arQuotaDay';
+    var REFRESH_MS = 60000;
     var lastFetch = 0;
+    var lastUser = null;
+    var user = null;
+    var stamp = '';
     var data = null;
     var busy = false;
 
     function client() { return typeof ApiClient !== 'undefined' && ApiClient ? ApiClient : null; }
     function onProfile() { return /^#!?\/?userprofile/i.test(location.hash); }
+    function onSearch() { return /^#!?\/?search/i.test(location.hash); }
 
     function ownProfile() {
         var m = /[?&]userId=([0-9a-f-]+)/i.exec(location.hash);
@@ -33,7 +42,12 @@
             '.' + CARD + ' .arqRow+.arqRow{border-top:1px solid rgba(255,255,255,.1)}' +
             '.' + CARD + ' .arqKind{font-size:1.1em}' +
             '.' + CARD + ' .arqLeft{font-size:1.1em;font-weight:600;white-space:nowrap}' +
-            '.' + CARD + ' .arqNote{font-size:.9em;opacity:.7;margin-top:.2em}';
+            '.' + CARD + ' .arqNote{font-size:.9em;opacity:.7;margin-top:.2em}' +
+            '.' + BAR + '{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3em 1.4em;margin:.2em auto 1em;padding:.5em 1.2em;max-width:50em;box-sizing:border-box;background:rgba(255,255,255,.05);border-radius:1.4em;font-size:.9em;text-align:center}' +
+            '.' + BAR + ' .arqBarTitle{opacity:.65;text-transform:uppercase;letter-spacing:.08em;font-size:.85em}' +
+            '.' + BAR + ' .arqBarNext{opacity:.7}' +
+            '.' + DAY + '{margin:.4em;padding:.35em .6em;border-radius:.6em;background:rgba(82,181,75,.22);font-size:.85em;font-weight:600;line-height:1.3;text-align:center;overflow-wrap:anywhere}' +
+            '.' + DAY + '.arqDayList{display:flex;flex-wrap:wrap;gap:.3em 1.2em;margin:0 0 1em;padding:.7em 1em;text-align:left}';
         document.head.appendChild(s);
     }
 
@@ -43,6 +57,10 @@
         try { return d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return d.toLocaleString(); }
     }
 
+    var SEASONS = 'TV seasons';
+
+    function next(k) { return k.returns && k.returns[0]; }
+
     function row(label, k) {
         var r = document.createElement('div');
         r.className = 'arqRow';
@@ -50,58 +68,255 @@
         var kind = document.createElement('div');
         kind.className = 'arqKind';
         kind.textContent = label;
-        var note = document.createElement('div');
-        note.className = 'arqNote';
+        left.appendChild(kind);
         var right = document.createElement('div');
         right.className = 'arqLeft';
-        if (!k) {
-            right.textContent = 'No limit';
-        } else {
-            right.textContent = k.remaining + ' of ' + k.limit + ' left';
+        right.textContent = k ? k.remaining + ' of ' + k.limit + ' left' : 'No limit';
+        if (k) {
+            var note = document.createElement('div');
+            note.className = 'arqNote';
             var per = k.days === 1 ? 'day' : k.days + ' days';
-            note.textContent = 'Limit is per ' + per + '. Requests come back one at a time as each one is ' + per + ' old.' +
-                (k.used > 0 && k.next ? ' Next one back: ' + when(k.next) + '.' : '');
+            note.textContent = (label === SEASONS ? 'Each season counts as one request. ' : '') +
+                (k.days ? 'Each request comes back ' + (k.days === 1 ? '1 day' : per) + ' after you make it.' : 'This limit doesn\'t reset.') +
+                (next(k) ? ' Next back: ' + when(next(k).at) + ' (+' + next(k).count + ').' : '');
+            left.appendChild(note);
         }
-        left.appendChild(kind);
-        if (note.textContent) { left.appendChild(note); }
         r.appendChild(left);
         r.appendChild(right);
         return r;
     }
 
+    function kindText(label, k) {
+        var item = document.createElement('span');
+        item.className = 'arqBarItem';
+        if (!k) { item.textContent = label + ': no limit'; return item; }
+        item.textContent = label + ': ' + k.remaining + ' of ' + k.limit + ' left';
+        if (k.remaining === 0 && next(k)) {
+            var n = document.createElement('span');
+            n.className = 'arqBarNext';
+            n.textContent = ' (next back ' + when(next(k).at) + ')';
+            item.appendChild(n);
+        }
+        return item;
+    }
+
+    // Where the compact bar goes. Each place returns [parent, element to go in front of], or null when that page isn't there.
+    // Nothing here needs an add-on: when one isn't installed, its elements never exist.
+    var PLACES = {
+        search: function () { return onSearch() ? behind('.searchFields') : null; },
+        // Jellyfin Enhanced's Seerr Recommendations, as its own page and as a tab on Home: between its title bar and its rows.
+        jePage: function () { return inFrontOf('#je-recommendations-container > .je-reco-rows'); },
+        jeTab: function () { return inFrontOf('#je-recommendations-container-tab > .je-reco-rows'); },
+        // Jellyfin Enhanced's Requests, as its own page and as a tab on Home: under the title.
+        jeRequestsPage: function () { return behind('#je-downloads-container > .je-page-topbar'); },
+        jeRequestsTab: function () { return behind('#je-downloads-container-tab > .je-page-topbar'); },
+        // KefinTweaks marks the home sections with the category picked in its Home / Discover / Pinned buttons.
+        // In front of the sections, not among them: it hides everything in there that isn't in the category.
+        kefinDiscover: function () {
+            return inFrontOf('.homePage:not(.hide) .homeSectionsContainer[data-category="discovery"], .libraryPage:not(.hide) .homeSectionsContainer[data-category="discovery"]');
+        }
+    };
+
+    function behind(selector) {
+        var el = document.querySelector(selector);
+        if (!el) { return null; }
+        var next = el.nextElementSibling;
+        while (next && next.classList.contains(BAR)) { next = next.nextElementSibling; }
+        return [el.parentNode, next];
+    }
+
+    function inFrontOf(selector) {
+        var el = document.querySelector(selector);
+        return el ? [el.parentNode, el] : null;
+    }
+
+    function makeBar(key) {
+        var bar = document.createElement('div');
+        bar.className = BAR;
+        bar.setAttribute('data-aq-place', key);
+        var t = document.createElement('span');
+        t.className = 'arqBarTitle';
+        t.textContent = 'Requests left';
+        bar.appendChild(t);
+        bar.appendChild(kindText('Movies', data.movie));
+        bar.appendChild(kindText(SEASONS, data.tv));
+        return bar;
+    }
+
+    // Adds, moves or removes bars only where something differs, so watching the page doesn't keep re-triggering this.
+    function renderBars() {
+        var show = !!(data && data.available);
+        Object.keys(PLACES).forEach(function (key) {
+            var at = show ? PLACES[key]() : null;
+            var bars = document.querySelectorAll('.' + BAR + '[data-aq-place="' + key + '"]');
+            var keep = null;
+            for (var i = 0; i < bars.length; i++) {
+                if (at && !keep && bars[i].parentNode === at[0] && bars[i].nextElementSibling === at[1] && bars[i].aqStamp === stamp) { keep = bars[i]; } else { bars[i].remove(); }
+            }
+            if (at && !keep) {
+                style();
+                var bar = makeBar(key);
+                bar.aqStamp = stamp;
+                at[0].insertBefore(bar, at[1]);
+            }
+        });
+    }
+
+    // Jellyfin Enhanced's Calendar: which day each number comes back, for the person signed in.
+    // Its day boxes carry no dates, so the shown range is read (never changed) from its own state.
+    function calendars() {
+        return document.querySelectorAll('#je-calendar-container .je-calendar-main, #je-calendar-container-tab .je-calendar-main');
+    }
+
+    function dayKey(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+
+    function plural(n, one, many) { return '+' + n + ' ' + (n === 1 ? one : many); }
+
+    function returnsBetween(start, end) {
+        var days = {};
+        [['movie', 'movie', 'movies'], ['tv', 'TV season', 'TV seasons']].forEach(function (t) {
+            var k = data && data.available && data[t[0]];
+            (k && k.returns || []).forEach(function (r) {
+                var at = new Date(r.at);
+                if (at < start || at > end) { return; }
+                var day = days[dayKey(at)] || (days[dayKey(at)] = { date: at, counts: {} });
+                if (at < day.date) { day.date = at; }
+                var c = day.counts[t[0]] || (day.counts[t[0]] = { n: 0, one: t[1], many: t[2] });
+                c.n += r.count;
+            });
+        });
+        return days;
+    }
+
+    // "+1 movie, +3 TV seasons", or on its own in a day box "+1 movie request, +3 TV season requests".
+    function dayText(day, full) {
+        return Object.keys(day.counts).map(function (t) {
+            var c = day.counts[t];
+            return full ? plural(c.n, c.one + ' request', c.one + ' requests') : plural(c.n, c.one, c.many);
+        }).join(', ');
+    }
+
+    function renderCalendars() {
+        var mains = calendars();
+        if (!mains.length) { return; }
+        var page = window.JellyfinEnhanced && window.JellyfinEnhanced.internals && window.JellyfinEnhanced.internals.calendarPage;
+        var state = page && page.state;
+        if (!state || !page.getRangeForView || state.isLoading) { return; }
+        var range = page.getRangeForView(new Date(state.currentDate), state.viewMode);
+        var key = stamp + '|' + state.viewMode + '|' + range.start.getTime();
+        Array.prototype.forEach.call(mains, function (main) {
+            var mine = main.querySelectorAll('.' + DAY);
+            if (main.aqKey === key && main.aqCount === mine.length) { return; }
+            Array.prototype.forEach.call(mine, function (e) { e.remove(); });
+            var days = returnsBetween(range.start, range.end);
+            var keys = Object.keys(days);
+            var cells = main.querySelectorAll('.je-calendar-day:not(.je-calendar-day-placeholder)');
+            var grid = (state.viewMode === 'month' || state.viewMode === 'week') && cells.length;
+            if (keys.length) { style(); }
+            if (grid) {
+                Array.prototype.forEach.call(cells, function (cell, i) {
+                    var date = new Date(range.start);
+                    date.setDate(date.getDate() + i);
+                    var day = days[dayKey(date)];
+                    if (!day) { return; }
+                    var chip = document.createElement('div');
+                    chip.className = DAY;
+                    chip.textContent = dayText(day, true);
+                    chip.title = 'Requests you get back from ' + when(day.date);
+                    var head = cell.querySelector('.je-calendar-day-header');
+                    cell.insertBefore(chip, head ? head.nextSibling : cell.firstChild);
+                });
+            } else if (keys.length) {
+                // The day and agenda views, and a month or week with no releases, have no box per day: list the days on top.
+                var list = document.createElement('div');
+                list.className = DAY + ' arqDayList';
+                list.appendChild(document.createTextNode('Requests you get back: '));
+                keys.map(function (k) { return days[k]; }).sort(function (x, y) { return x.date - y.date; }).forEach(function (day) {
+                    var e = document.createElement('span');
+                    e.className = 'arqBarItem';
+                    e.textContent = day.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + dayText(day);
+                    list.appendChild(e);
+                });
+                main.insertBefore(list, main.firstChild);
+            }
+            main.aqKey = key;
+            main.aqCount = main.querySelectorAll('.' + DAY).length;
+        });
+    }
+
     function render() {
+        renderCalendars();
+        if (!onProfile()) { renderBars(); removeCard(); return; }
         var existing = document.querySelector('.' + CARD);
-        if (!onProfile() || !ownProfile() || !data || !data.available) {
+        document.querySelectorAll('.' + BAR).forEach(function (b) { b.remove(); });
+        if (!ownProfile() || !data || !data.available) {
             if (existing) { existing.remove(); }
             return;
         }
-        if (existing) { return; }
+        if (existing && existing.aqStamp === stamp) { return; }
+        if (existing) { existing.remove(); }
         var anchor = document.querySelector('form.updatePasswordForm');
         var parent = anchor ? anchor.parentNode : document.querySelector('#userProfilePage .content-primary, .userProfilePage .content-primary');
         if (!parent) { return; }
         style();
         var card = document.createElement('div');
         card.className = CARD;
+        card.aqStamp = stamp;
         var t = document.createElement('div');
         t.className = 'arqTitle';
         t.textContent = 'Requests left';
         card.appendChild(t);
         card.appendChild(row('Movies', data.movie));
-        card.appendChild(row('Shows', data.tv));
-        if (anchor) { parent.insertBefore(card, parent.firstChild); } else { parent.insertBefore(card, parent.firstChild); }
+        card.appendChild(row(SEASONS, data.tv));
+        parent.insertBefore(card, parent.firstChild);
+    }
+
+    function removeCard() {
+        var c = document.querySelector('.' + CARD);
+        if (c) { c.remove(); }
+    }
+
+    function wanted() {
+        return (onProfile() && ownProfile()) || calendars().length > 0 || Object.keys(PLACES).some(function (k) { return !!PLACES[k](); });
+    }
+
+    function currentUser() {
+        var c = client();
+        try { return (c && c.getCurrentUserId && c.getCurrentUserId()) || null; } catch (e) { return null; }
     }
 
     function load() {
-        var c = client();
-        if (!c || busy || !onProfile() || !ownProfile()) { return; }
-        if (data && Date.now() - lastFetch < 30000) { render(); return; }
+        var me = currentUser();
+        if (!me || busy) { return; }
         busy = true;
-        c.getJSON(c.getUrl('SeerrQuota/Quota')).then(function (r) {
-            data = r; lastFetch = Date.now(); busy = false; render();
-        }, function () { data = null; busy = false; });
+        lastFetch = Date.now();
+        client().getJSON(client().getUrl('SeerrQuota/Quota')).then(function (r) {
+            busy = false;
+            if (currentUser() !== me) { return; }
+            var text = JSON.stringify(r);
+            if (user !== me || text !== stamp) { data = r; user = me; stamp = text; }
+            update();
+        }, function () { busy = false; });
     }
 
-    new MutationObserver(function () { if (onProfile()) { if (data) { render(); } else { load(); } } }).observe(document.documentElement, { childList: true, subtree: true });
-    window.addEventListener('hashchange', function () { data = null; setTimeout(load, 400); });
-    setTimeout(load, 1000);
+    // Draws at once from what is known, before the browser paints, so a page that redraws itself doesn't flicker or jump.
+    function update() {
+        if (data && user !== currentUser()) { data = null; user = null; stamp = ''; }
+        render();
+        // Once a minute at most, also when it failed, unless someone else signed in.
+        var due = Date.now() - lastFetch > REFRESH_MS || lastUser !== currentUser();
+        if (due && !document.hidden && wanted()) { lastUser = currentUser(); load(); }
+    }
+
+    new MutationObserver(update).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-category'] });
+    window.addEventListener('hashchange', update);
+    document.addEventListener('visibilitychange', update);
+    setInterval(update, 5000);
+
+    // A request was just made or changed from this page (through Jellyfin Enhanced): show the new numbers.
+    try {
+        new PerformanceObserver(function (list) {
+            if (list.getEntries().some(function (e) { return /\/(jellyseerr\/request(\/|$)|arr\/requests\/\d+)/i.test(e.name); })) { setTimeout(load, 1000); }
+        }).observe({ type: 'resource' });
+    } catch (e) { /* the numbers still refresh every minute */ }
 })();
