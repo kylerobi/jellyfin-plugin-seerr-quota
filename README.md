@@ -14,11 +14,11 @@ Targets **Jellyfin 12** (.NET 10).
 | Place | What is shown | Needs |
 | --- | --- | --- |
 | Profile page | A card with both limits, how they work and when the next request comes back | Nothing extra |
-| Search page | One line under the search box | Nothing extra |
-| Seerr Recommendations (own page or Home tab) | One line under the title | Jellyfin Enhanced |
-| Requests (own page or Home tab) | One line under the title | Jellyfin Enhanced |
-| Calendar (own page or Home tab) | The days requests come back, and how many | Jellyfin Enhanced |
-| Discover on the home page | One line above the rows | KefinTweaks |
+| Search page | One line under the search box: what's left and when the next one comes back | Nothing extra |
+| Seerr Recommendations (own page or Home tab) | One line under the title: what's left and when the next one comes back | Jellyfin Enhanced |
+| Requests (own page or Home tab) | One line under the title: what's left and when the next one comes back | Jellyfin Enhanced |
+| Calendar (own page or Home tab) | Both limits on top, plus the days requests come back and how many | Jellyfin Enhanced |
+| Discover on the home page | One line above the rows: what's left and when the next one comes back | KefinTweaks |
 
 Places that belong to a plugin you don't have are simply left out.
 
@@ -44,11 +44,11 @@ With no limit set in Seerr, the card says so:
 
 ### Jellyfin Enhanced: Calendar
 
-In the month and week views, each day that brings requests back is marked:
+The numbers left are at the top of every view. In the month and week views, each day that brings requests back is marked:
 
 ![Calendar month with the days requests come back](docs/screenshots/calendar.png)
 
-The agenda and day views, and a month or week without any releases, list those days at the top instead:
+The agenda and day views, and a month or week without any releases, list those days at the top too:
 
 ![Calendar agenda with the days requests come back listed on top](docs/screenshots/calendar-agenda.png)
 

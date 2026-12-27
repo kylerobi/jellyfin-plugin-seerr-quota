@@ -4,7 +4,7 @@
  * Seerr Quota: shows a signed-in person their own Seerr request limits on their Jellyfin profile page
  * (how many movies and TV seasons they can still request, and when that next goes up), and a one-line version on the
  * Search page, Jellyfin Enhanced's Seerr Recommendations and Requests, and KefinTweaks' Discover.
- * On Jellyfin Enhanced's Calendar it marks the days requests come back.
+ * On Jellyfin Enhanced's Calendar it shows the numbers on top and marks the days requests come back.
  * The server answers only for the person who is signed in. Nothing is written to Jellyfin's own elements;
  * only elements with this script's own class names are added, and removed again when they no longer apply.
  */
@@ -43,11 +43,16 @@
             '.' + CARD + ' .arqKind{font-size:1.1em}' +
             '.' + CARD + ' .arqLeft{font-size:1.1em;font-weight:600;white-space:nowrap}' +
             '.' + CARD + ' .arqNote{font-size:.9em;opacity:.7;margin-top:.2em}' +
+            '.' + CARD + ' .arqBack{opacity:.95;margin-top:.35em}' +
             '.' + BAR + '{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3em 1.4em;margin:.2em auto 1em;padding:.5em 1.2em;max-width:50em;box-sizing:border-box;background:rgba(255,255,255,.05);border-radius:1.4em;font-size:.9em;text-align:center}' +
             '.' + BAR + ' .arqBarTitle{opacity:.65;text-transform:uppercase;letter-spacing:.08em;font-size:.85em}' +
             '.' + BAR + ' .arqBarNext{opacity:.7}' +
             '.' + DAY + '{margin:.4em;padding:.35em .6em;border-radius:.6em;background:rgba(82,181,75,.22);font-size:.85em;font-weight:600;line-height:1.3;text-align:center;overflow-wrap:anywhere}' +
-            '.' + DAY + '.arqDayList{display:flex;flex-wrap:wrap;gap:.3em 1.2em;margin:0 0 1em;padding:.7em 1em;text-align:left}';
+            '.' + DAY + '.arqDayList{margin:0 0 1em;padding:.7em 1em;text-align:left}' +
+            '.' + DAY + ' .arqDayLine{display:flex;flex-wrap:wrap;gap:.2em 1.2em}' +
+            '.' + DAY + ' .arqDayLine+.arqDayLine{margin-top:.35em}' +
+            '.' + DAY + ' .arqDayTitle{opacity:.7}' +
+            '.' + DAY + ' .arqBarNext{opacity:.7}';
         document.head.appendChild(s);
     }
 
@@ -77,24 +82,39 @@
             note.className = 'arqNote';
             var per = k.days === 1 ? 'day' : k.days + ' days';
             note.textContent = (label === SEASONS ? 'Each season counts as one request. ' : '') +
-                (k.days ? 'Each request comes back ' + (k.days === 1 ? '1 day' : per) + ' after you make it.' : 'This limit doesn\'t reset.') +
-                (next(k) ? ' Next back: ' + when(next(k).at) + ' (+' + next(k).count + ').' : '');
+                (k.days ? 'Each request comes back ' + (k.days === 1 ? '1 day' : per) + ' after you make it.' : 'This limit doesn\'t reset.');
             left.appendChild(note);
+            if (next(k)) {
+                var back = document.createElement('div');
+                back.className = 'arqNote arqBack';
+                back.textContent = 'Next back: ' + when(next(k).at) + ' (+' + next(k).count + ')';
+                left.appendChild(back);
+            }
         }
         r.appendChild(left);
         r.appendChild(right);
         return r;
     }
 
-    function kindText(label, k) {
+    // "on Wed, Dec 30", or "today at 9:37 AM".
+    function onDay(iso) {
+        var d = new Date(iso);
+        return dayKey(d) === dayKey(new Date())
+            ? 'today at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+            : 'on ' + d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    // "Movies: 3 of 5 left (+1 on Wed, Dec 30)"; short leaves out when the next one comes back.
+    function kindText(label, k, short) {
         var item = document.createElement('span');
         item.className = 'arqBarItem';
         if (!k) { item.textContent = label + ': no limit'; return item; }
         item.textContent = label + ': ' + k.remaining + ' of ' + k.limit + ' left';
-        if (k.remaining === 0 && next(k)) {
+        if (!short && next(k)) {
             var n = document.createElement('span');
             n.className = 'arqBarNext';
-            n.textContent = ' (next back ' + when(next(k).at) + ')';
+            n.textContent = ' (+' + next(k).count + ' ' + onDay(next(k).at) + ')';
+            n.title = 'Next back: ' + when(next(k).at);
             item.appendChild(n);
         }
         return item;
@@ -196,6 +216,17 @@
         }).join(', ');
     }
 
+    function line(title, items) {
+        var row = document.createElement('div');
+        row.className = 'arqDayLine';
+        var t = document.createElement('span');
+        t.className = 'arqDayTitle';
+        t.textContent = title;
+        row.appendChild(t);
+        items.forEach(function (i) { row.appendChild(i); });
+        return row;
+    }
+
     function renderCalendars() {
         var mains = calendars();
         if (!mains.length) { return; }
@@ -212,7 +243,6 @@
             var keys = Object.keys(days);
             var cells = main.querySelectorAll('.je-calendar-day:not(.je-calendar-day-placeholder)');
             var grid = (state.viewMode === 'month' || state.viewMode === 'week') && cells.length;
-            if (keys.length) { style(); }
             if (grid) {
                 Array.prototype.forEach.call(cells, function (cell, i) {
                     var date = new Date(range.start);
@@ -226,18 +256,23 @@
                     var head = cell.querySelector('.je-calendar-day-header');
                     cell.insertBefore(chip, head ? head.nextSibling : cell.firstChild);
                 });
-            } else if (keys.length) {
-                // The day and agenda views, and a month or week with no releases, have no box per day: list the days on top.
-                var list = document.createElement('div');
-                list.className = DAY + ' arqDayList';
-                list.appendChild(document.createTextNode('Requests you get back: '));
-                keys.map(function (k) { return days[k]; }).sort(function (x, y) { return x.date - y.date; }).forEach(function (day) {
-                    var e = document.createElement('span');
-                    e.className = 'arqBarItem';
-                    e.textContent = day.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + dayText(day);
-                    list.appendChild(e);
-                });
-                main.insertBefore(list, main.firstChild);
+            }
+            if (data && data.available) {
+                style();
+                var top = document.createElement('div');
+                top.className = DAY + ' arqDayList';
+                // The day and agenda views, and a month or week with no releases, have no box per day: list the days here.
+                var list = !grid && keys.length > 0;
+                top.appendChild(line('Requests left:', [kindText('Movies', data.movie, list), kindText(SEASONS, data.tv, list)]));
+                if (list) {
+                    top.appendChild(line('You get back:', keys.map(function (k) { return days[k]; }).sort(function (x, y) { return x.date - y.date; }).map(function (day) {
+                        var e = document.createElement('span');
+                        e.className = 'arqBarItem';
+                        e.textContent = day.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + dayText(day);
+                        return e;
+                    })));
+                }
+                main.insertBefore(top, main.firstChild);
             }
             main.aqKey = key;
             main.aqCount = main.querySelectorAll('.' + DAY).length;
