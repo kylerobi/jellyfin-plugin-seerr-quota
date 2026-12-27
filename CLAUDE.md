@@ -12,7 +12,7 @@ Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their
 
 ## Test builds before pull requests
 
-Kyle tests every change from the **KyleRobi Beta** catalog, not zip files: push the working branch, **don't open a PR yet**, ask Kyle, push the same commit to `beta` (the workflow publishes `beta-<version>` and adds it to `manifest-beta.json`), tell him the version, the repo link and what to test, then open the PR after he confirms. Test builds are numbered `<latest release>.<100 + commit count>` (`0.1.0.<n>` before the first release). Install the SDK with `apt-get install -y dotnet-sdk-10.0` if needed.
+The maintainer tests every change from the **KyleRobi Beta** catalog, not zip files: push the working branch, **don't open a PR yet**, ask the maintainer, push the same commit to `beta` (the workflow publishes `beta-<version>` and adds it to `manifest-beta.json`), tell him the version, the repo link and what to test, then open the PR after he confirms. Test builds are numbered `<latest release>.<100 + commit count>` (`0.1.0.<n>` before the first release). Install the SDK with `apt-get install -y dotnet-sdk-10.0` if needed.
 
 ## Testing
 
@@ -20,7 +20,7 @@ Jellyfin 12.4 can run in the cloud from the `jellyfin/jellyfin` image layers (au
 
 ## Releases
 
-- Versions below 1.0.0 are betas (KyleRobi Beta catalog). Releases happen after the PR is merged, from the latest `main`, with the **Publish release** button, only after asking Kyle and getting a yes each time:
+- Versions below 1.0.0 are betas (KyleRobi Beta catalog). Releases happen after the PR is merged, from the latest `main`, with the **Publish release** button, only after asking the maintainer and getting a yes each time:
   `gh api -X POST repos/kylerobi/jellyfin-plugin-seerr-quota/actions/workflows/build.yml/dispatches -f ref=main -f 'inputs[release_version]=X.Y.Z' -f 'inputs[changelog]=What changed, for people updating'`
 - Don't delete or recreate a release after the workflow ran; never edit `manifest.json` by hand except to remove a broken entry or reword a changelog. A release's version can't be reused.
 - After any beta or release, refresh the catalog: `gh api -X POST repos/kylerobi/jellyfin-plugin-repo/actions/workflows/update-catalog.yml/dispatches -f ref=main`, and check the version is listed.
