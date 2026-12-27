@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Seerr Quota</title>
+</head>
+<body>
+<div id="SeerrQuotaPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <h1>Seerr Quota</h1>
+            <p>Shows each person their own Seerr request limits on their Jellyfin profile page: how many movie and show requests they have left, and when the next one comes back. People are matched to Seerr by their Jellyfin account, and each person only ever sees their own numbers.</p>
+            <form class="sqForm">
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="sqEnabled" /><span>Show request limits on the profile page</span></label>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="sqUrl" label="Seerr address" />
+                    <div class="fieldDescription">An address the Jellyfin server can reach, such as http://seerr:5055 or https://seerr.example.com.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" id="sqKey" label="Seerr API key" autocomplete="off" />
+                    <div class="fieldDescription">Seerr → Settings → General → API Key. It stays on the server and is never sent to anyone's browser.</div>
+                </div>
+                <p id="sqMsg" style="min-height:1.5em"></p>
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                    <button is="emby-button" type="button" id="sqTest" class="raised block"><span>Test connection</span></button>
+                </div>
+                <p class="fieldDescription">After turning this on or off, reload Jellyfin's web page. Seerr counts requests over a rolling number of days, so requests come back one at a time instead of all on one date.</p>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var PLUGIN_ID = '3c6f1d2e-8a47-4b59-9e0d-5b7a2f1c4d86';
+            var page = document.querySelector('#SeerrQuotaPage');
+            function $(id) { return page.querySelector('#' + id); }
+            function say(text, ok) { var m = $('sqMsg'); m.textContent = text; m.style.color = ok ? '#5dd000' : '#ff7a7a'; }
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (c) {
+                    $('sqEnabled').checked = c.Enabled !== false;
+                    $('sqUrl').value = c.SeerrUrl || '';
+                    $('sqKey').value = c.SeerrApiKey || '';
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+            $('sqTest').addEventListener('click', function () {
+                say('Testing…', true);
+                ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SeerrQuota/Test'), contentType: 'application/json',
+                    data: JSON.stringify({ SeerrUrl: $('sqUrl').value.trim(), SeerrApiKey: $('sqKey').value.trim() }), dataType: 'json' })
+                    .then(function (r) { say(r.ok ? 'Connected to Seerr ' + r.version + '.' : r.error, r.ok); },
+                          function () { say('The test failed. Check the address and key.', false); });
+            });
+            page.querySelector('.sqForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (c) {
+                    c.Enabled = $('sqEnabled').checked;
+                    c.SeerrUrl = $('sqUrl').value.trim();
+                    c.SeerrApiKey = $('sqKey').value.trim();
+                    return ApiClient.updatePluginConfiguration(PLUGIN_ID, c);
+                }).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); say('Saved.', true); });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>
