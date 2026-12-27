@@ -91,7 +91,7 @@ public class WebHooks
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Account Requests couldn't add its script to {Path}", local);
+            _logger.LogError(ex, "Seerr Quota couldn't add its script to {Path}", local);
             if (!context.Response.HasStarted)
             {
                 await next().ConfigureAwait(false);
@@ -128,7 +128,7 @@ public class WebHooks
             var html = Encoding.UTF8.GetString(bytes);
             if (!html.Contains(Marker, StringComparison.Ordinal))
             {
-                var tag = $"<script defer {Marker} src=\"{baseUrl}/SeerrQuota/Assets/quota.js?v={_version}\"></script>";
+                var tag = $"<script defer {Marker} src=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}/SeerrQuota/Assets/quota.js?v={_version}\"></script>";
                 var at = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
                 html = at >= 0 ? html.Insert(at, tag) : html + tag;
                 bytes = Encoding.UTF8.GetBytes(html);
