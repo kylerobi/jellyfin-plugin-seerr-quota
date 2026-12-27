@@ -15,6 +15,7 @@ public class ServiceRegistrator : IPluginServiceRegistrator
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<SameHostRedirects>();
         serviceCollection.AddSingleton<SeerrClient>();
+        serviceCollection.AddSingleton<SeerrSource>();
         serviceCollection.AddSingleton<WebHooks>();
         serviceCollection.AddTransient<IStartupFilter, WebHooksStartupFilter>();
     }

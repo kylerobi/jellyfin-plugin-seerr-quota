@@ -13,11 +13,13 @@ namespace Jellyfin.Plugin.SeerrQuota.Api;
 public class SeerrQuotaController : ControllerBase
 {
     private readonly SeerrClient _seerr;
+    private readonly SeerrSource _source;
     private readonly ILogger<SeerrQuotaController> _logger;
 
-    public SeerrQuotaController(SeerrClient seerr, ILogger<SeerrQuotaController> logger)
+    public SeerrQuotaController(SeerrClient seerr, SeerrSource source, ILogger<SeerrQuotaController> logger)
     {
         _seerr = seerr;
+        _source = source;
         _logger = logger;
     }
 
@@ -48,7 +50,7 @@ public class SeerrQuotaController : ControllerBase
 
         try
         {
-            var q = await _seerr.GetQuotaAsync(Config, me, ct).ConfigureAwait(false);
+            var q = await _seerr.GetQuotaAsync(_source.Resolve(Config), me, ct).ConfigureAwait(false);
             return Ok(q is null ? new { available = false } : (object)new { available = true, movie = q.Movie, tv = q.Tv });
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
@@ -58,12 +60,23 @@ public class SeerrQuotaController : ControllerBase
         }
     }
 
+    /// <summary>Settings page: other installed plugins that already hold a Seerr address and key (names and addresses only).</summary>
+    [HttpGet("Sources")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult Sources() => Ok(_source.Available());
+
     /// <summary>Settings page: checks the address and key typed in (not yet saved).</summary>
     [HttpPost("Test")]
     [Authorize(Policy = "RequiresElevation")]
     public async Task<IActionResult> Test([FromBody] TestBody body, CancellationToken ct)
     {
-        var cfg = new PluginConfiguration { SeerrUrl = body.SeerrUrl ?? string.Empty, SeerrApiKey = body.SeerrApiKey ?? string.Empty };
+        var typed = new PluginConfiguration
+        {
+            SeerrUrl = body.SeerrUrl ?? string.Empty,
+            SeerrApiKey = body.SeerrApiKey ?? string.Empty,
+            SeerrSourcePluginId = body.SeerrSourcePluginId ?? string.Empty
+        };
+        var cfg = _source.Resolve(typed);
         try
         {
             var version = await _seerr.TestAsync(cfg, ct).ConfigureAwait(false);
@@ -81,4 +94,6 @@ public class TestBody
     public string? SeerrUrl { get; set; }
 
     public string? SeerrApiKey { get; set; }
+
+    public string? SeerrSourcePluginId { get; set; }
 }

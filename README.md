@@ -23,11 +23,12 @@ With no limit set in Seerr, the card says so:
 
 1. In Jellyfin: Dashboard → Plugins → Repositories → add `https://raw.githubusercontent.com/kylerobi/jellyfin-plugin-repo/main/manifest.json` under the name `KyleRobi` (beta builds: the `manifest-beta.json` catalog, name `KyleRobi Beta`).
 2. Install **Seerr Quota** from the Catalog and restart Jellyfin.
-3. Dashboard → Seerr Quota: enter Seerr's address and API key, press **Test connection**, then **Save**.
+3. Dashboard → Seerr Quota: under **Seerr details from**, pick a plugin that already has Seerr's address and API key (Account Requests, Password Reset, Email Hub or Jellyfin Enhanced, whichever you've set up), or choose **Type them below** and enter them. Press **Test connection**, then **Save**.
 4. Reload Jellyfin's web page. People now see the card on their profile page (user menu → profile).
 
 ## Security
 
+- When the details come from another plugin, only the server reads them: the settings page just stores which plugin to use, and the list of plugins (names and addresses, never keys) is for administrators only.
 - Seerr's API key stays on the Jellyfin server (the settings file is readable only by the account Jellyfin runs as) and is never sent to a browser.
 - The card is filled in by `SeerrQuota/Quota`, which answers only for the signed-in person and takes no user id. Nobody can ask for another person's numbers. Signed-out visitors get a 401.
 - If Seerr's address redirects to another host, the key isn't sent on.
@@ -35,7 +36,7 @@ With no limit set in Seerr, the card says so:
 
 ## Compatibility
 
-Needs Jellyfin 12 and a Seerr (or Jellyseerr) server that Jellyfin can reach. Tested with Jellyfin 12.4.0 and a stand-in Seerr API covering: a user with a limit, with no limit, at the limit, without a Seerr account, and Seerr being down. The **Test connection** button has not yet been tried against a real Seerr.
+Needs Jellyfin 12 and a Seerr (or Jellyseerr) server that Jellyfin can reach. Tested with Jellyfin 12.4.0 and a stand-in Seerr API covering: a user with a limit, with no limit, at the limit, without a Seerr account, and Seerr being down. Also tested: taking the address and key from Account Requests. The other plugins' setting names were read from their source code but not run. The **Test connection** button has not yet been tried against a real Seerr.
 
 ## Build
 
