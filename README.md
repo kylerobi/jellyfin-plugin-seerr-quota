@@ -7,7 +7,17 @@ Shows each person how many [Seerr](https://github.com/seerr-team/seerr) requests
 - People are matched to Seerr by their Jellyfin account. Each person sees only their own numbers, and the Seerr API key never leaves the server.
 - Nothing is shown for someone without a Seerr account, or when Seerr can't be reached.
 
+![The Requests left card on a profile page](docs/screenshots/profile-requests-left.png)
+
 Targets **Jellyfin 12** (.NET 10).
+
+With no limit set in Seerr, the card says so:
+
+![Profile page for someone with no limit](docs/screenshots/profile-no-limit.png)
+
+## Settings
+
+![Seerr Quota settings page](docs/screenshots/settings.png)
 
 ## Install
 
@@ -15,6 +25,17 @@ Targets **Jellyfin 12** (.NET 10).
 2. Install **Seerr Quota** from the Catalog and restart Jellyfin.
 3. Dashboard → Seerr Quota: enter Seerr's address and API key, press **Test connection**, then **Save**.
 4. Reload Jellyfin's web page. People now see the card on their profile page (user menu → profile).
+
+## Security
+
+- Seerr's API key stays on the Jellyfin server (the settings file is readable only by the account Jellyfin runs as) and is never sent to a browser.
+- The card is filled in by `SeerrQuota/Quota`, which answers only for the signed-in person and takes no user id. Nobody can ask for another person's numbers. Signed-out visitors get a 401.
+- If Seerr's address redirects to another host, the key isn't sent on.
+- The plugin only reads from Seerr (quota, requests and the user list); it never changes anything there.
+
+## Compatibility
+
+Needs Jellyfin 12 and a Seerr (or Jellyseerr) server that Jellyfin can reach. Tested with Jellyfin 12.4.0 and a stand-in Seerr API covering: a user with a limit, with no limit, at the limit, without a Seerr account, and Seerr being down. The **Test connection** button has not yet been tried against a real Seerr.
 
 ## Build
 
