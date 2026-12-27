@@ -92,7 +92,8 @@ public class SeerrClient
                 _userIds.TryRemove(cacheKey, out _);
             }
 
-            await EnsureOk(resp, "reading request limits", ct).ConfigureAwait(false);
+            // Without Seerr's own text, which would end up in the log.
+            resp.EnsureSuccessStatusCode();
             quota = await resp.Content.ReadFromJsonAsync<JsonObject>(ct).ConfigureAwait(false);
         }
 
