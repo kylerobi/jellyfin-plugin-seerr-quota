@@ -32,7 +32,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public override string Name => "Seerr Quota";
 
-    public override string Description => "Shows each person how many Seerr requests they have left and when they get more: on their profile page and Search, and in Jellyfin Enhanced and KefinTweaks.";
+    public override string Description => "Shows each person how many Seerr requests they have left and when they get more: on their profile page and Search, and in Jellyfin Enhanced, KefinTweaks and Network Pages.";
 
     public override Guid Id => Guid.Parse(PluginGuid);
 

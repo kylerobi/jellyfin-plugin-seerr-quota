@@ -1,6 +1,6 @@
 # Working on this repository
 
-Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their Seerr request limits (how many movie and TV season requests are left, and when more come back) on their profile page, on Search, and in Jellyfin Enhanced and KefinTweaks. Targets **Jellyfin 12 / .NET 10 only**. See README.md.
+Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their Seerr request limits (how many movie and TV season requests are left, and when more come back) on their profile page, on Search, and in Jellyfin Enhanced, KefinTweaks and Network Pages. Targets **Jellyfin 12 / .NET 10 only**. See README.md.
 
 ## How it works
 
@@ -8,7 +8,7 @@ Jellyfin plugin (C#, `Jellyfin.Plugin.SeerrQuota/`) that shows each person their
 - `GET SeerrQuota/Quota` (`[Authorize]`) answers only for the signed-in user (id from the `Jellyfin-UserId` claim, never a parameter). `SeerrClient` finds their Seerr user by `jellyfinUserId`, reads `api/v1/user/{id}/quota`, and works out every time requests come back (`Returns`) from `api/v1/user/{id}/requests` (request date + the quota's days). As in Seerr: TV counts **seasons**, declined (status 3) and `ignoreQuota` requests don't count, days 0 is a limit that never resets, and someone over the limit gets nothing back until enough have left.
 - `SeerrSource` can take the address and key from another plugin's settings by reflection (Account Requests, Password Reset, Email Hub, Jellyfin Enhanced); their setting names must match.
 - The Seerr key stays on the server; the settings file is mode 600. `SameHostRedirects` stops the key following a redirect to another host or port. `GetQuotaAsync` runs one lookup per person at a time and reuses the answer for 3 seconds; failures log at most one line a minute, without Seerr's own text.
-- `quota.js` adds one card (own class names) above the password form on the user's own `#/userprofile` page; it never edits Jellyfin's own elements. `PLACES` lists where the one-line version goes (Search, Jellyfin Enhanced's Recommendations and Requests, KefinTweaks' Discover) and `renderCalendars` marks days on Jellyfin Enhanced's Calendar, reading the shown range from `JellyfinEnhanced.internals.calendarPage`. Both draw straight from a MutationObserver, so they must change nothing when nothing differs, or the page loops.
+- `quota.js` adds one card (own class names) above the password form on the user's own `#/userprofile` page; it never edits Jellyfin's own elements. `PLACES` lists where the one-line version goes (Search, Jellyfin Enhanced's Recommendations and Requests, KefinTweaks' Discover, a network's page of Network Pages, found by its `#np .np-cats`) and `renderCalendars` marks days on Jellyfin Enhanced's Calendar, reading the shown range from `JellyfinEnhanced.internals.calendarPage`. Both draw straight from a MutationObserver, so they must change nothing when nothing differs, or the page loops.
 
 ## Test builds before pull requests
 

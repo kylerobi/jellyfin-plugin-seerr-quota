@@ -19,6 +19,7 @@ Targets **Jellyfin 12** (.NET 10).
 | Requests (own page or Home tab) | One line under the title: what's left and when the next one comes back | Jellyfin Enhanced |
 | Calendar (own page or Home tab) | Both limits on top, plus the days requests come back and how many | Jellyfin Enhanced |
 | Discover on the home page | One line above the rows: what's left and when the next one comes back | KefinTweaks |
+| A network's page, and its section and category pages | One line under the sections and categories: what's left and when the next one comes back | Network Pages |
 
 Places that belong to a plugin you don't have are simply left out.
 
@@ -56,6 +57,10 @@ The agenda and day views, and a month or week without any releases, list those d
 
 ![Requests left on KefinTweaks' Discover](docs/screenshots/kefintweaks-discover.png)
 
+### Network Pages
+
+![Requests left on a network's page](docs/screenshots/network-pages.png)
+
 The screenshots use made-up titles and accounts.
 
 ## Works with
@@ -67,6 +72,7 @@ Only Seerr is required. Everything else is optional.
 | [Seerr](https://github.com/seerr-team/seerr) (or Jellyseerr) | **Required** | The request limits and the requests themselves |
 | [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) | Optional | Shows the numbers on its Recommendations, Requests and Calendar; can also supply Seerr's address and API key |
 | [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks), also through [KefinTweaks Local](https://github.com/kylerobi/jellyfin-plugin-kefintweaks-local) | Optional | Shows the numbers on its Discover |
+| [Network Pages](https://github.com/kylerobi/jellyfin-plugin-network-pages) | Optional | Shows the numbers on each network's page |
 | [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) | Optional | Can supply Seerr's address and API key |
 | [Password Reset](https://github.com/kylerobi/jellyfin-plugin-password-reset) | Optional | Can supply Seerr's address and API key |
 | [Email Hub](https://github.com/kylerobi/jellyfin-plugin-email-hub) | Optional | Can supply Seerr's address and API key |
@@ -104,6 +110,7 @@ Tested with:
 - Seerr 3.5.2, including **Test connection**: people with a limit, over their limit, with a limit that never resets, with no limit, and without a Seerr account.
 - Jellyfin Enhanced 12.20.0.0: all three places, as pages and as Home tabs, with sample titles, and as the source of the Seerr details.
 - KefinTweaks (main branch, December 2026): Discover, Search and the profile page.
+- Network Pages 1.0.0: network, section and category pages, in both Jellyfin layouts and at phone width.
 - Account Requests as the source of the Seerr details.
 
 Password Reset and Email Hub as the source were checked against their source code, not run. Jellyseerr was not tested.

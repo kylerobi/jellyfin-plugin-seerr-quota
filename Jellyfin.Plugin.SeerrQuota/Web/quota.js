@@ -3,7 +3,7 @@
 /*
  * Seerr Quota: shows a signed-in person their own Seerr request limits on their Jellyfin profile page
  * (how many movies and TV seasons they can still request, and when that next goes up), and a one-line version on the
- * Search page, Jellyfin Enhanced's Seerr Recommendations and Requests, and KefinTweaks' Discover.
+ * Search page, Jellyfin Enhanced's Seerr Recommendations and Requests, KefinTweaks' Discover, and the pages of Network Pages.
  * On Jellyfin Enhanced's Calendar it shows the numbers on top and marks the days requests come back.
  * The server answers only for the person who is signed in. Nothing is written to Jellyfin's own elements;
  * only elements with this script's own class names are added, and removed again when they no longer apply.
@@ -45,6 +45,7 @@
             '.' + CARD + ' .arqNote{font-size:.9em;opacity:.7;margin-top:.2em}' +
             '.' + CARD + ' .arqBack{opacity:.95;margin-top:.35em}' +
             '.' + BAR + '{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3em 1.4em;margin:.2em auto 1em;padding:.5em 1.2em;max-width:50em;box-sizing:border-box;background:rgba(255,255,255,.05);border-radius:1.4em;font-size:.9em;text-align:center}' +
+            '#np .' + BAR + '{max-width:min(50em,calc(100% - 2rem))}' +
             '.' + BAR + ' .arqBarTitle{opacity:.65;text-transform:uppercase;letter-spacing:.08em;font-size:.85em}' +
             '.' + BAR + ' .arqBarNext{opacity:.7}' +
             '.' + DAY + '{margin:.4em;padding:.35em .6em;border-radius:.6em;background:rgba(82,181,75,.22);font-size:.85em;font-weight:600;line-height:1.3;text-align:center;overflow-wrap:anywhere}' +
@@ -134,12 +135,20 @@
         // In front of the sections, not among them: it hides everything in there that isn't in the category.
         kefinDiscover: function () {
             return inFrontOf('.homePage:not(.hide) .homeSectionsContainer[data-category="discovery"], .libraryPage:not(.hide) .homeSectionsContainer[data-category="discovery"]');
+        },
+        // Network Pages: under a network's line of sections and categories. Its page with all networks has nothing to request.
+        networkPages: function () {
+            var el = document.querySelector('#np:not([hidden]) .np-cats');
+            return el ? behindElement(el.closest('.np-bar') || el) : null;
         }
     };
 
     function behind(selector) {
         var el = document.querySelector(selector);
-        if (!el) { return null; }
+        return el ? behindElement(el) : null;
+    }
+
+    function behindElement(el) {
         var next = el.nextElementSibling;
         while (next && next.classList.contains(BAR)) { next = next.nextElementSibling; }
         return [el.parentNode, next];
@@ -348,10 +357,10 @@
     document.addEventListener('visibilitychange', update);
     setInterval(update, 5000);
 
-    // A request was just made or changed from this page (through Jellyfin Enhanced): show the new numbers.
+    // A request was just made or changed from this page (through Jellyfin Enhanced or Network Pages): show the new numbers.
     try {
         new PerformanceObserver(function (list) {
-            if (list.getEntries().some(function (e) { return /\/(jellyseerr\/request(\/|$)|arr\/requests\/\d+)/i.test(e.name); })) {
+            if (list.getEntries().some(function (e) { return /\/(jellyseerr\/request(\/|$)|arr\/requests\/\d+|networkpages\/requests(\?|$))/i.test(e.name); })) {
                 // Twice, because the server reuses an answer for a few seconds.
                 setTimeout(load, 1000);
                 setTimeout(load, 4500);
