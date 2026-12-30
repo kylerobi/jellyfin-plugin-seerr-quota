@@ -82,6 +82,8 @@ Only Seerr is required. Everything else is optional.
 3. Dashboard → Seerr Quota: under **Seerr details from**, pick a plugin that already has Seerr's address and API key (Account Requests, Password Reset, Email Hub or Jellyfin Enhanced, whichever you've set up), or choose **Type them below** and enter them. Press **Test connection**, then **Save**.
 4. Reload Jellyfin's web page. People now see their numbers on their profile page (user menu → profile), on Search, and in the other places listed above.
 
+**Tabs and Menus:** Seerr Quota is meant to run together with [Tabs and Menus](https://github.com/kylerobi/jellyfin-plugin-tabs-and-menus). If that plugin is missing, the settings page offers to install it; if you still have Custom Tabs, it offers to replace it and keeps your tabs and settings. Seerr Quota works without it too.
+
 ## Security
 
 - When the details come from another plugin, only the server reads them: the settings page just stores which plugin to use, and the list of plugins (names and addresses, never keys) is for administrators only.
